@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>幸運轉盤 - Lucky Wheel</title>
+    <style>
+        :root {
+            --primary-color: #5a7c32;
+            --primary-dark: #4a6b28;
+            --secondary-color: #c8862d;
+            --bg-color: #f5f1e8;
+            --text-color: #2d5016;
+        }
+
+        body {
+            font-family: "Microsoft JhengHei", "PingFang TC", Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: rgba(0, 0, 0, 0.5); /* 模擬彈出視窗背景 */
+        }
+
+        /* 幸運轉盤專用樣式 */
+        .lucky-wheel-popup {
+            background: var(--bg-color);
+            border-radius: 20px;
+            max-width: 480px;
+            width: 95%;
+            padding: 30px 20px;
+            position: relative;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            max-height: 90vh;
+            transition: all 0.3s ease;
+        }
+
+        .lucky-wheel-popup .close-btn {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            width: 36px;
+            height: 36px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            transition: transform 0.2s;
+        }
+
+        .lucky-wheel-popup .close-btn:hover {
+            background: #000;
+            transform: scale(1.1);
+        }
+
+        .lucky-wheel-popup .settings-btn {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            width: 36px;
+            height: 36px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            transition: transform 0.2s;
+        }
+
+        .lucky-wheel-popup .settings-btn:hover {
+            background: var(--primary-dark);
+            transform: scale(1.1);
+        }
+
+        /* 抽獎頁面 */
+        .wheel-page {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            overflow-y: auto;
+            /* 隱藏捲軸但保留功能 */
+            scrollbar-width: none; 
+            -ms-overflow-style: none;
+        }
+        .wheel-page::-webkit-scrollbar { 
+            display: none; 
+        }
+
+        .title {
+            text-align: center;
+            color: var(--text-color);
+            font-size: 28px;
+            font-weight: 800;
+            margin: 10px 0 20px;
+            line-height: 1.2;
+        }
+
+        .wheel-container {
+            position: relative;
+            width: 100%;
+            max-width: 320px;
+            aspect-ratio: 1;
+            margin: 0 auto 20px;
+        }
+
+        /* 指針樣式優化 */
+        .pointer {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 35px solid #e74c3c;
+            filter: drop-shadow(0 3px 2px rgba(0,0,0,0.3));
+            z-index: 10;
+        }
+
+        /* 中心圓點裝飾 */
+        .center-circle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 50px;
+            height: 50px;
+            background: white;
+            border: 4px solid var(--primary-color);
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .center-circle::after {
+            content: "★";
+            color: var(--primary-color);
+            font-size: 20px;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            transition: transform 0.1s linear; /* 平滑轉動 */
+        }
+
+        .spin-btn {
+            width: 80%;
+            padding: 15px;
+            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary-color) 100%);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(90, 124, 50, 0.3);
+            margin-bottom: 10px;
+        }
+
+        .spin-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(90, 124, 50, 0.4);
+        }
+
+        .spin-btn:active {
+            transform: translateY(1px);
+        }
+
+        .spin-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .result-message {
+            width: 90%;
+            text-align: center;
+            margin-top: 15px;
+            padding: 15px;
+            background: #fff;
+            border-radius: 12px;
+            border: 2px solid var(--secondary-color);
+            display: none;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.8) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .result-icon {
+            font-size: 36px;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .result-text {
+            color: var(--text-color);
+            font-size: 16px;
+            margin-bottom: 4px;
+        }
+
+        .result-prize {
+            color: var(--secondary-color);
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        /* 設定頁面 */
+        .settings-page {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+        }
+
+        .settings-header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 15px;
+            position: relative;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .back-btn {
+            position: absolute;
+            left: 0;
+            background: none;
+            color: #666;
+            border: none;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+        }
+        
+        .back-btn:hover { color: #333; }
+
+        .settings-title {
+            color: var(--text-color);
+            font-size: 20px;
+            font-weight: bold;
+            margin: 0;
+        }
+
+        .settings-content {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .prize-inputs-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .prize-input-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            background: white;
+            padding: 8px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .prize-input-row input[type="text"] {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .prize-input-row input[type="text"]:focus {
+            outline: 2px solid var(--primary-color);
+            border-color: transparent;
+        }
+
+        .color-wrapper {
+            position: relative;
+            width: 40px;
+            height: 40px;
+            overflow: hidden;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            cursor: pointer;
+        }
+        
+        .color-wrapper input[type="color"] {
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            cursor: pointer;
+            border: none;
+            padding: 0;
+        }
+
+        .remove-prize-btn {
+            background: #ffeded;
+            color: #dc3545;
+            border: 1px solid #ffcccc;
+            width: 40px;
+            height: 40px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .remove-prize-btn:hover {
+            background: #dc3545;
+            color: white;
+        }
+
+        .settings-footer {
+            margin-top: auto;
+            padding-top: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: var(--bg-color); /* 防止捲動內容遮擋 */
+        }
+
+        .action-btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .add-btn {
+            background: white;
+            color: #666;
+            border: 1px dashed #999;
+        }
+        
+        .add-btn:hover { background: #f9f9f9; color: #333; }
+
+        .save-btn {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        .save-btn:hover { background: var(--primary-dark); }
+
+        /* Mobile Optimization */
+        @media (max-width: 480px) {
+            .lucky-wheel-popup {
+                height: 100vh;
+                max-height: none;
+                width: 100%;
+                border-radius: 0;
+                padding: 20px 15px;
+            }
+            
+            .wheel-container {
+                max-width: 280px;
+            }
+            
+            .title { font-size: 24px; }
+            .spin-btn { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="lucky-wheel-popup" id="luckyWheelPopup">
+    <!-- Close & Settings Buttons -->
+    <button class="close-btn" onclick="closePopup()">✕</button>
+    <button class="settings-btn" onclick="openSettings()">⚙</button>
+
+    <!-- Main Wheel Page -->
+    <div class="wheel-page" id="wheelPage">
+        <h1 class="title">轉出好福運</h1>
+        
+        <div class="wheel-container">
+            <div class="pointer"></div>
+            <canvas id="wheelCanvas" width="800" height="800"></canvas>
+            <div class="center-circle"></div>
+        </div>
+
+        <button class="spin-btn" id="spinBtn" onclick="spinWheel()">立刻試試手氣</button>
+
+        <div class="result-message" id="resultMessage">
+            <span class="result-icon">🎉</span>
+            <div class="result-text">恭喜您獲得</div>
+            <div class="result-prize" id="prizeText">--</div>
+        </div>
+    </div>
+
+    <!-- Settings Page -->
+    <div class="settings-page" id="settingsPage">
+        <div class="settings-header">
+            <button class="back-btn" onclick="closeSettings()">← 返回</button>
+            <div class="settings-title">編輯獎項</div>
+        </div>
+
+        <div class="settings-content">
+            <div id="prizeInputsContainer" class="prize-inputs-container">
+                <!-- Javascript will populate this -->
+            </div>
+        </div>
+
+        <div class="settings-footer">
+            <button class="action-btn add-btn" onclick="addPrizeSlot()">+ 新增獎項</button>
+            <button class="action-btn save-btn" onclick="saveSettings()">儲存並更新轉盤</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 預設獎項資料
+    let prizes = [
+        { text: '再接再厲', color: '#e6cba5' },
+        { text: '$77優惠券', color: '#c8862d' },
+        { text: '免運費', color: '#5a7c32' },
+        { text: '9折優惠', color: '#e6cba5' },
+        { text: '神秘小禮', color: '#c8862d' },
+        { text: '銘謝惠顧', color: '#5a7c32' },
+        { text: '$50現金券', color: '#e6cba5' },
+        { text: '再來一次', color: '#c8862d' }
+    ];
+
+    // Canvas 設定
+    const canvas = document.getElementById('wheelCanvas');
+    const ctx = canvas.getContext('2d');
+    const centerX = canvas.width / 2;
+    const centerY = canvas.height / 2;
+    const radius = canvas.width / 2 - 10; // 留一點邊距
+
+    let currentRotation = 0; // 當前旋轉角度 (弧度)
+    let isSpinning = false;
+
+    // 初始化
+    window.onload = () => {
+        drawWheel();
+    };
+
+    /**
+     * 繪製轉盤核心邏輯
+     * 修正重點：從 -90度 (-PI/2) 開始繪製，確保索引 0 對應 12點鐘方向的指針
+     */
+    function drawWheel() {
+        const numPrizes = prizes.length;
+        const anglePerSlice = (2 * Math.PI) / numPrizes;
+        const startOffset = -Math.PI / 2; // 讓第一個扇形的起始邊線在 12點鐘方向左側
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        prizes.forEach((prize, i) => {
+            // 計算扇形角度
+            // 每個扇形跨越 anglePerSlice
+            // 我們希望第0個扇形的「中心」對準 12點鐘 (也就是 -PI/2)
+            // 所以起點應該是: -PI/2 - (anglePerSlice / 2)
+            // 加上目前的旋轉角度 currentRotation
+            const startAngle = startOffset + (i * anglePerSlice) - (anglePerSlice / 2) + currentRotation;
+            const endAngle = startAngle + anglePerSlice;
+
+            // 1. 繪製扇形
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+            ctx.fillStyle = prize.color;
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            // 2. 繪製文字
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            // 文字角度：扇形的中心線
+            ctx.rotate(startAngle + anglePerSlice / 2); 
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#fff';
+            // 字體大小隨獎項數量自動調整
+            const fontSize = numPrizes > 12 ? 24 : 32;
+            ctx.font = `bold ${fontSize}px "Microsoft JhengHei", Arial`;
+            // 添加文字陰影增加可讀性
+            ctx.shadowColor = "rgba(0,0,0,0.5)";
+            ctx.shadowBlur = 4;
+            ctx.fillText(prize.text, radius - 40, 0);
+            ctx.restore();
+        });
+    }
+
+    /**
+     * 旋轉轉盤
+     */
+    function spinWheel() {
+        if (isSpinning) return;
+        
+        isSpinning = true;
+        const spinBtn = document.getElementById('spinBtn');
+        const resultMsg = document.getElementById('resultMessage');
+        
+        spinBtn.disabled = true;
+        spinBtn.textContent = "好運轉動中...";
+        resultMsg.style.display = 'none';
+
+        // 決定中獎索引 (隨機)
+        const winningIndex = Math.floor(Math.random() * prizes.length);
+        
+        // 計算需要旋轉的角度
+        // 邏輯：指針固定在 12點鐘 (-PI/2)
+        // 畫法是索引0在 12點鐘。
+        // 若要索引 i 中獎，轉盤需逆時針轉動 i 個單位，或者指針順時針數 i 個單位。
+        // 目標角度計算：
+        // 1. 基本多圈旋轉 (5圈以上)
+        const extraSpins = 5; 
+        const anglePerSlice = (2 * Math.PI) / prizes.length;
+        
+        // 2. 計算目標位置
+        // 如果我們要讓 index 1 中獎，轉盤需要向左轉 1 個單位
+        // 為了讓指針指向該扇形的中央，不需要額外偏移，因為我們繪製時已經中心對齊
+        // 為了更加自然，我們加入一個隨機偏移量 (扇形內的隨機位置)，避免每次都停在正中間
+        const randomOffset = (Math.random() - 0.5) * (anglePerSlice * 0.8); // 80% 安全範圍內
+        
+        // 目標旋轉量 (弧度) = (總圈數 * 2PI) - (中獎索引 * 扇形角度) + 隨機微調
+        // 減號是因為轉盤順時針轉，索引逆時針移動
+        const targetRotation = currentRotation + (extraSpins * 2 * Math.PI) + ((0 - winningIndex) * anglePerSlice) - (currentRotation % (2 * Math.PI)) + randomOffset;
+        
+        // 動畫參數
+        const duration = 4000; // 毫秒
+        const startTime = performance.now();
+        const startRotation = currentRotation;
+
+        function animate(currentTime) {
+            const elapsed = currentTime - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            
+            // Easing function (easeOutCubic)
+            const ease = 1 - Math.pow(1 - progress, 3);
+            
+            currentRotation = startRotation + (targetRotation - startRotation) * ease;
+            
+            drawWheel();
+
+            if (progress < 1) {
+                requestAnimationFrame(animate);
+            } else {
+                finishSpin(winningIndex);
+            }
+        }
+
+        requestAnimationFrame(animate);
+    }
+
+    function finishSpin(winnerIndex) {
+        isSpinning = false;
+        const spinBtn = document.getElementById('spinBtn');
+        const resultMsg = document.getElementById('resultMessage');
+        const prizeText = document.getElementById('prizeText');
+
+        spinBtn.disabled = false;
+        spinBtn.textContent = "再試一次";
+
+        // 顯示結果
+        // 注意：由於 calculation 可能有浮點數誤差，我們直接使用傳入的 winnerIndex
+        // 這樣保證邏輯與視覺一致
+        prizeText.textContent = prizes[winnerIndex].text;
+        resultMsg.style.display = 'block';
+        
+        // 保持 currentRotation 為實際值，讓下一次旋轉接續
+    }
+
+    // --- UI 與 設定邏輯 ---
+
+    function closePopup() {
+        // 在真實應用中可能隱藏整個 div
+        document.getElementById('luckyWheelPopup').style.opacity = '0';
+        setTimeout(() => {
+            document.body.innerHTML = "<h2 style='color:white; text-align:center;'>轉盤已關閉<br><button onclick='location.reload()' style='margin-top:20px; padding:10px 20px; cursor:pointer;'>重新開啟</button></h2>";
+        }, 300);
+    }
+
+    function openSettings() {
+        document.getElementById('wheelPage').style.display = 'none';
+        document.getElementById('settingsPage').style.display = 'flex';
+        document.querySelector('.close-btn').style.display = 'none';
+        document.querySelector('.settings-btn').style.display = 'none';
+        
+        renderPrizeInputs();
+    }
+
+    function closeSettings() {
+        document.getElementById('settingsPage').style.display = 'none';
+        document.getElementById('wheelPage').style.display = 'flex';
+        document.querySelector('.close-btn').style.display = 'flex';
+        document.querySelector('.settings-btn').style.display = 'flex';
+    }
+
+    function renderPrizeInputs() {
+        const container = document.getElementById('prizeInputsContainer');
+        container.innerHTML = '';
+
+        prizes.forEach((prize, index) => {
+            const row = document.createElement('div');
+            row.className = 'prize-input-row';
+            row.innerHTML = `
+                <input type="text" value="${prize.text}" placeholder="獎項名稱">
+                <div class="color-wrapper" title="選擇顏色">
+                    <input type="color" value="${prize.color}">
+                </div>
+                <button class="remove-prize-btn" onclick="removePrizeSlot(this)">×</button>
+            `;
+            container.appendChild(row);
+        });
+    }
+
+    function addPrizeSlot() {
+        const container = document.getElementById('prizeInputsContainer');
+        const colors = ['#e6cba5', '#c8862d', '#5a7c32', '#d4a5a5', '#a5d4d4'];
+        const randomColor = colors[Math.floor(Math.random() * colors.length)];
+        
+        const row = document.createElement('div');
+        row.className = 'prize-input-row';
+        row.innerHTML = `
+            <input type="text" value="新獎項" placeholder="獎項名稱">
+            <div class="color-wrapper">
+                <input type="color" value="${randomColor}">
+            </div>
+            <button class="remove-prize-btn" onclick="removePrizeSlot(this)">×</button>
+        `;
+        
+        // 滑動到最底部
+        container.appendChild(row);
+        row.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function removePrizeSlot(btn) {
+        const container = document.getElementById('prizeInputsContainer');
+        if (container.children.length <= 2) {
+            alert("最少需要保留兩個獎項！");
+            return;
+        }
+        btn.parentElement.remove();
+    }
+
+    function saveSettings() {
+        const container = document.getElementById('prizeInputsContainer');
+        const rows = container.querySelectorAll('.prize-input-row');
+        const newPrizes = [];
+
+        rows.forEach(row => {
+            const text = row.querySelector('input[type="text"]').value.trim();
+            const color = row.querySelector('input[type="color"]').value;
+            if (text) {
+                newPrizes.push({ text, color });
+            }
+        });
+
+        if (newPrizes.length < 2) {
+            alert("請輸入至少兩個有效獎項！");
+            return;
+        }
+
+        prizes = newPrizes;
+        currentRotation = 0; // 重置角度以避免計算錯誤
+        document.getElementById('resultMessage').style.display = 'none';
+        document.getElementById('spinBtn').textContent = "立刻試試手氣";
+        
+        drawWheel();
+        closeSettings();
+    }
+</script>
+
+</body>
+</html>
+
